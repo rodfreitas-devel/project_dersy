@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Infusão - TCC</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-color: #f0f2f5;
+            transition: background-color 0.5s ease;
+            text-align: center;
+        }
+        .topo {
+            padding: 15px;
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .campo-grupo {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            gap: 5px;
+        }
+        .campo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        label {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #444;
+        }
+        input {
+            font-size: 16px;
+            padding: 6px;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .input-grande { width: 140px; }
+        .input-pequeno { width: 70px; }
+       
+        .visor {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .resultado {
+            font-size: 42px;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .alerta-termino {
+            font-size: 18px;
+            color: #555;
+            margin-top: 10px;
+            font-weight: bold;
+            background: rgba(255,255,255,0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: none;
+        }
+        .instrucao {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-top: 10px;
+        }
+        .botao-gigante {
+            height: 35vh;
+            background-color: #007bff;
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            border: none;
+            border-top: 4px solid #0056b3;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .botao-gigante:active {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="topo">
+        <div class="campo">
+            <label for="paciente">PACIENTE / LEITO:</label>
+            <input type="text" id="paciente" class="input-grande" value="Paciente 1 - Leito A">
+        </div>
+        <div class="campo-grupo">
+            <div class="campo">
+                <label for="meta">META (gts/min):</label>
+                <input type="number" id="meta" class="input-pequeno" value="30">
+            </div>
+            <div class="campo">
+                <label for="volume">VOLUME (ml):</label>
+                <input type="number" id="volume" class="input-pequeno" value="500">
+            </div>
+        </div>
+    </div>
+
+    <div class="visor">
+        <div id="resultado" class="resultado">--</div>
+        <div id="instrucao" class="instrucao">Preencha os dados acima e toque no botão abaixo no ritmo das gotas.</div>
+        <div id="alertaTermino" class="alerta-termino"></div>
+    </div>
+
+    <button class="botao-gigante" id="botaoTap" onmousedown="registrarToque(event)">
+        TOQUE AQUI A CADA GOTA
+    </button>
+
+    <script>
+        let contador = 0;
+        let temposDosCliques = [];
+
+        function registrarToque(event) {
+            if (event.cancelable) event.preventDefault();
+
+            // Vibração curta a cada toque (10ms)
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            contador++;
+            let tempoAtual = new Date().getTime();
+            temposDosCliques.push(tempoAtual);
+
+            let botao = document.getElementById("botaoTap");
+            let instrucao = document.getElementById("instrucao");
+            let visorResultado = document.getElementById("resultado");
+            let alertaTermino = document.getElementById("alertaTermino");
+
+            if (contador === 1) {
+                document.body.style.backgroundColor = "#f0f2f5";
+                visorResultado.innerText = "--";
+                alertaTermino.style.display = "none";
+                botao.innerText = "Gota 1 de 5...";
+                instrucao.innerText = "Sincronizando ritmo...";
+            } else if (contador < 6) {
+                botao.innerText = `Gota ${contador - 1} de 5...`;
+            } else if (contador === 6) {
+                // Vibração longa no final (400ms)
+                if (navigator.vibrate) navigator.vibrate(400);
+
+                botao.innerText = "PROCESSANDO...";
+               
+                // Calcula os 5 intervalos
+                let intervalos = [];
+                for (let i = 1; i < temposDosCliques.length; i++) {
+                    intervalos.push(temposDosCliques[i] - temposDosCliques[i-1]);
+                }
+
+                let soma = intervalos.reduce((a, b) => a + b, 0);
+                let tempoMedioSegundos = (soma / intervalos.length) / 1000;
+                let gotasPorMinuto = Math.round(60 / tempoMedioSegundos);
+               
+                visorResultado.innerText = `${gotasPorMinuto} GTS/MIN`;
+
+                let meta = parseInt(document.getElementById("meta").value) || 30;
+                let volume = parseInt(document.getElementById("volume").value) || 500;
+                let nomePaciente = document.getElementById("paciente").value || "Paciente";
+
+                // Feedback visual de processo (Engenharia de Produção)
+                if (gotasPorMinuto > meta) {
+                    document.body.style.backgroundColor = "#f8d7da"; // Vermelho
+                    instrucao.innerText = "❌ FECHE A PINÇA! Está muito rápido.";
+                } else if (gotasPorMinuto < meta) {
+                    document.body.style.backgroundColor = "#d1ecf1"; // Azul
+                    instrucao.innerText = "⚠️ ABRA A PINÇA! Está muito devagar.";
+                } else {
+                    document.body.style.backgroundColor = "#d4edda"; // Verde
+                    instrucao.innerText = "✅ PERFEITO! Na velocidade ideal.";
+                }
+
+                // Cálculo do tempo de término (1ml = 20 gotas)
+                if (gotasPorMinuto > 0) {
+                    let totalGotas = volume * 20;
+                    let minutosTotais = totalGotas / gotasPorMinuto;
+                   
+                    let horas = Math.floor(minutosTotais / 60);
+                    let minutosRestantes = Math.round(minutosTotais % 60);
+
+                    let horaPrevisao = new Date();
+                    horaPrevisao.setMinutes(horaPrevisao.getMinutes() + minutosTotais);
+                    let horaFormatada = horaPrevisao.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+                    alertaTermino.innerHTML = `⏱️ <b>Duração:</b> ${horas}h ${minutosRestantes}min<br>🔔 <b>Término de ${nomePaciente}:</b> às ${horaFormatada}`;
+                    alertaTermino.style.display = "block";
+
+
+                    // Tempo restante em milissegundos
+		    let tempoRestanteMs = minutosTotais * 60 * 1000;
+
+		   // Agenda o alerta
+		   setTimeout(() => {
+		   alert("O soro terminou!");
+
+		  // Vibração no celular
+		  if (navigator.vibrate) {
+		        navigator.vibrate([500, 200, 500]);
+    		  }
+		 }, tempoRestanteMs);
+                }
+
+                contador = 0;
+                temposDosCliques = [];
+                botao.innerText = "TOQUE NOVAMENTE PARA REAVALIAR";
+            }
+        }
+    </script>
+</body>
+</html> 
